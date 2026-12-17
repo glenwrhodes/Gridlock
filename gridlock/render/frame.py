@@ -1,0 +1,33 @@
+"""Composes one full frame: intersection view on the left, side panel on the right."""
+import pygame
+
+from gridlock.render.scene import View, draw_intersection
+
+WIDTH, HEIGHT = 1280, 720
+PANEL_BG = (24, 27, 33)
+TEXT = (225, 228, 232)
+DIM = (130, 136, 146)
+COPYRIGHT = "© 2026 Tiny Moosh Games Inc."
+
+
+class Renderer:
+    def __init__(self):
+        pygame.font.init()
+        self.view = View((0, 0, HEIGHT, HEIGHT))
+        self.panel = pygame.Rect(HEIGHT, 0, WIDTH - HEIGHT, HEIGHT)
+        self.font_title = pygame.font.Font(None, 64)
+        self.font_body = pygame.font.Font(None, 26)
+        self.font_small = pygame.font.Font(None, 22)
+
+    def draw(self, surf):
+        draw_intersection(surf, self.view)
+        self._draw_panel(surf)
+
+    def _draw_panel(self, surf):
+        surf.fill(PANEL_BG, self.panel)
+        x = self.panel.x + 32
+        surf.blit(self.font_title.render("GRIDLOCK", True, TEXT), (x, 32))
+        surf.blit(self.font_body.render("Traffic intersection sim", True, DIM), (x, 84))
+        label = self.font_small.render(COPYRIGHT, True, DIM)
+        surf.blit(label, (self.panel.right - label.get_width() - 16,
+                          self.panel.bottom - label.get_height() - 12))

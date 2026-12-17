@@ -1,0 +1,40 @@
+"""Intersection geometry in metres. Origin at the centre of the crossing, x east, y north.
+
+Right-hand traffic, one lane each way, straight through only.
+"""
+from dataclasses import dataclass
+
+LANE_WIDTH = 3.5                 # m
+ROAD_WIDTH = 2 * LANE_WIDTH      # one lane each way
+BOX_HALF = ROAD_WIDTH / 2        # the crossing box spans [-BOX_HALF, BOX_HALF] on both axes
+STOP_GAP = 2.0                   # stop line sits this far back from the box edge
+STOP_T = -(BOX_HALF + STOP_GAP)  # stop line position along an approach (see Approach.point)
+VIEW_SIZE = 72.0                 # metres of world shown across the intersection view
+
+
+@dataclass(frozen=True)
+class Approach:
+    """One incoming lane. `heading` is the unit travel direction."""
+    name: str
+    heading: tuple
+
+    @property
+    def right(self):
+        """Unit vector to the driver's right."""
+        dx, dy = self.heading
+        return (dy, -dx)
+
+    def point(self, t, lateral):
+        """World point `t` metres along the travel direction (negative = before the centre)
+        and `lateral` metres to the right of the road centre line."""
+        dx, dy = self.heading
+        rx, ry = self.right
+        return (dx * t + rx * lateral, dy * t + ry * lateral)
+
+
+APPROACHES = (
+    Approach("NB", (0, 1)),   # from the south, heading north
+    Approach("SB", (0, -1)),  # from the north, heading south
+    Approach("EB", (1, 0)),   # from the west, heading east
+    Approach("WB", (-1, 0)),  # from the east, heading west
+)
