@@ -68,6 +68,7 @@ class Car:
     braking: bool = False
     committed: bool = False  # decided to go through on yellow, so ignores the light
     wait: float = 0.0        # s held up so far: queued on screen plus time waiting off screen
+    arrived: float = 0.0     # sim time the car arrived (joined the off-screen queue)
     # What set this step's acceleration: the Car ahead, STOP_LINE (the red light's virtual
     # stopped car), or None on an open road. Used by the debug view.
     reacting_to: object = field(default=None, compare=False, repr=False)

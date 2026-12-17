@@ -12,6 +12,7 @@ DT = 1 / 60              # s, fixed time step
 CRUISE_SPEED = 12.0      # m/s (about 43 km/h), the average desired speed
 SPEED_SPREAD = 0.15      # each driver's desired speed is within +/-15% of the average
 ARRIVALS_PER_HOUR = 500  # per approach; 20 s / 20 s greens carry this with room to spare
+RUSH_HOUR = {"NB": 900, "SB": 900, "EB": 300, "WB": 300}  # cars per hour, --rush-hour
 COLOUR_COUNT = 8         # cars get a palette index in range(COLOUR_COUNT)
 ENTRY_GAP_FACTOR = 2.0   # a waiting car enters once the gap is this many times its desired gap
 
@@ -72,7 +73,7 @@ class Sim:
                 before = car.t
                 car.move(DT)
                 if before <= g.STOP_T < car.t:
-                    self.stats.record(name, self.time, car.wait)
+                    self.stats.record(name, self.time, car.wait, car.arrived)
             while lane and lane[0].has_exited():
                 lane.pop(0)
                 self.exited += 1
@@ -94,7 +95,8 @@ class Sim:
     def add_car(self, name, t, speed, desired_speed=None, colour=0):
         """Place a car directly (behind any already in that lane). Used by tests and demos."""
         car = Car(g.APPROACH_BY_NAME[name], t, speed,
-                  desired_speed=desired_speed or speed or self.cruise_speed, colour=colour)
+                  desired_speed=desired_speed or speed or self.cruise_speed, colour=colour,
+                  arrived=self.time)
         self.lanes[name].append(car)
         return car
 
@@ -119,5 +121,5 @@ class Sim:
         if last is not None and colour == last.colour:  # neighbours never share a colour
             colour = (colour + 1 + self.rng.randrange(COLOUR_COUNT - 1)) % COLOUR_COUNT
         lane.append(Car(g.APPROACH_BY_NAME[name], g.ENTRY_T, speed, desired_speed=desired,
-                        colour=colour, wait=self.time - arrival.time))
+                        colour=colour, wait=self.time - arrival.time, arrived=arrival.time))
         self.spawned += 1

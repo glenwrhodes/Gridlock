@@ -23,12 +23,14 @@ class Stats:
         self.recent = {n: deque() for n in self.names}  # (crossing time, wait) inside window
         self.total = {n: 0 for n in self.names}
         self.total_wait = {n: 0.0 for n in self.names}
+        self.log = []  # (approach, arrival time, wait) for every car that crossed
         # history[group] = list of (time, cars per minute or None, average wait or None)
         self.history = {g: [] for g in GROUPS}
         self._next_sample = SAMPLE_EVERY
 
-    def record(self, name, time, wait):
+    def record(self, name, time, wait, arrived=None):
         self.recent[name].append((time, wait))
+        self.log.append((name, arrived, wait))
         self.total[name] += 1
         self.total_wait[name] += wait
 
