@@ -1,5 +1,5 @@
 """A single car travelling along one approach lane, and the car-following model it uses."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from gridlock.sim import geometry as g
 from gridlock.sim.signal import GREEN, YELLOW
@@ -19,6 +19,11 @@ MAX_DECEL = 9.0     # m/s^2, hard physical braking limit
 BRAKE_ON = -0.6     # m/s^2
 BRAKE_OFF = -0.2    # m/s^2
 STOPPED = 0.1       # m/s; a stopped car holds its brake lights on
+
+
+STOP_LINE = "stop line"  # Car.reacting_to value when a red light is the binding obstacle
+QUEUE_SPEED = 2.0        # m/s; a car below this, short of the stop line, counts as queued
+FOLLOW_EFFECT = 0.15     # m/s^2; a leader slowing a car by more than this counts as followed
 
 
 def desired_gap(v, dv):
@@ -62,6 +67,9 @@ class Car:
     accel: float = 0.0    # m/s^2, from the last step
     braking: bool = False
     committed: bool = False  # decided to go through on yellow, so ignores the light
+    # What set this step's acceleration: the Car ahead, STOP_LINE (the red light's virtual
+    # stopped car), or None on an open road. Used by the debug view.
+    reacting_to: object = field(default=None, compare=False, repr=False)
 
     @property
     def rear_t(self):
@@ -73,6 +81,10 @@ class Car:
 
     def has_exited(self):
         return self.rear_t > g.EXIT_T
+
+    def is_queued(self):
+        """Stopped or crawling, and not yet past the stop line."""
+        return self.speed < QUEUE_SPEED and self.t <= g.STOP_T
 
     def obeys_light(self, light):
         """Does this car treat the stop line as a stopped car, given its light colour?
@@ -89,12 +101,18 @@ class Car:
     def plan(self, leader, light=GREEN):
         """Choose this step's acceleration given the car ahead (or None) and its light."""
         v, v0 = self.speed, self.desired_speed
-        if leader is None:
-            a = idm_accel(v, v0)
-        else:
+        a = idm_accel(v, v0)
+        self.reacting_to = None
+        if leader is not None:
+            a_free = a
             a = idm_accel(v, v0, gap=leader.rear_t - self.t, dv=v - leader.speed)
+            if a_free - a > FOLLOW_EFFECT:  # the car ahead is actually holding this one back
+                self.reacting_to = leader
         if self.obeys_light(light):
-            a = min(a, idm_accel(v, v0, gap=g.STOP_OBSTACLE_T - self.t, dv=v))
+            a_light = idm_accel(v, v0, gap=g.STOP_OBSTACLE_T - self.t, dv=v)
+            if a_light < a:
+                a = a_light
+                self.reacting_to = STOP_LINE
         self.accel = a
 
     def move(self, dt):

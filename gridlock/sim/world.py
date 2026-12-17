@@ -60,6 +60,10 @@ class Sim:
                 lane.pop(0)
                 self.exited += 1
 
+    def queue_length(self, name):
+        """(cars queued on screen before the stop line, cars waiting off screen to enter)."""
+        return sum(1 for c in self.lanes[name] if c.is_queued()), len(self.waiting[name])
+
     def light(self, name):
         """Current light colour for an approach."""
         return self.signal.state(name) if self.signal else GREEN
@@ -72,7 +76,7 @@ class Sim:
     def add_car(self, name, t, speed, desired_speed=None, colour=0):
         """Place a car directly (behind any already in that lane). Used by tests and demos."""
         car = Car(g.APPROACH_BY_NAME[name], t, speed,
-                  desired_speed=desired_speed or speed, colour=colour)
+                  desired_speed=desired_speed or speed or self.cruise_speed, colour=colour)
         self.lanes[name].append(car)
         return car
 

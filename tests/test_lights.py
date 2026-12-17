@@ -1,6 +1,7 @@
 import unittest
 
 from gridlock.sim import geometry as g
+from gridlock.sim.car import STOP_LINE
 from gridlock.sim.signal import GREEN, RED, Timings
 from gridlock.sim.world import DT, Sim
 
@@ -49,6 +50,30 @@ class LightsTest(unittest.TestCase):
         self.assertGreater(close.t, g.BOX_HALF + close.length)  # cleared the crossing
         self.assertEqual(far.speed, 0.0)
         self.assertLessEqual(far.t, g.STOP_T)
+
+    def test_queue_at_red_chains_back_from_the_stop_line(self):
+        sim = Sim(rate_per_hour=0)  # EB is red for the first 25.5 s
+        cars = [sim.add_car("EB", t=-30.0 - 12 * i, speed=10.0) for i in range(4)]
+        sim.advance_to(20.0)
+        self.assertEqual(cars[0].reacting_to, STOP_LINE)
+        for ahead, behind in zip(cars, cars[1:]):
+            self.assertIs(behind.reacting_to, ahead)
+        self.assertEqual(sim.queue_length("EB"), (4, 0))
+
+    def test_queue_length_counts_cars_waiting_off_screen(self):
+        sim = Sim(rate_per_hour=0)
+        sim.add_car("EB", t=g.ENTRY_T + 3.0, speed=0.0, desired_speed=0.001)  # blocks the entrance
+        sim.waiting["EB"].extend([12.0, 11.0])
+        sim.step()
+        self.assertEqual(sim.queue_length("EB"), (1, 2))
+
+    def test_open_road_and_distant_leader_mean_no_reaction(self):
+        sim = Sim(rate_per_hour=0, lights=False)
+        lead = sim.add_car("NB", t=0.0, speed=12.0)
+        far = sim.add_car("NB", t=-80.0, speed=12.0)
+        sim.step()
+        self.assertIsNone(lead.reacting_to)
+        self.assertIsNone(far.reacting_to)
 
     def test_no_crashes_and_no_red_running(self):
         sim = Sim(seed=21, rate_per_hour=600)

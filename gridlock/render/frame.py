@@ -1,6 +1,7 @@
 """Composes one full frame: intersection view on the left, side panel on the right."""
 import pygame
 
+from gridlock.render.debug import draw_debug, draw_legend
 from gridlock.render.scene import View, draw_cars, draw_intersection, draw_signals
 
 WIDTH, HEIGHT = 1280, 720
@@ -20,20 +21,24 @@ class Renderer:
         self.font_small = pygame.font.Font(None, 22)
         self._road = None  # the static road layer, drawn once
 
-    def draw(self, surf, sim):
+    def draw(self, surf, sim, debug=False):
         if self._road is None:
             self._road = pygame.Surface(self.view.rect.size)
             draw_intersection(self._road, View(self._road.get_rect()))
         surf.blit(self._road, self.view.rect)
         draw_cars(surf, self.view, sim.cars)
         draw_signals(surf, self.view, sim.light)
-        self._draw_panel(surf)
+        if debug:
+            draw_debug(surf, self.view, sim, self.font_small)
+        self._draw_panel(surf, debug)
 
-    def _draw_panel(self, surf):
+    def _draw_panel(self, surf, debug=False):
         surf.fill(PANEL_BG, self.panel)
         x = self.panel.x + 32
         surf.blit(self.font_title.render("GRIDLOCK", True, TEXT), (x, 32))
         surf.blit(self.font_body.render("Traffic intersection sim", True, DIM), (x, 84))
+        if debug:
+            draw_legend(surf, x, 140, self.font_small)
         label = self.font_small.render(COPYRIGHT, True, DIM)
         surf.blit(label, (self.panel.right - label.get_width() - 16,
                           self.panel.bottom - label.get_height() - 12))

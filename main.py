@@ -1,8 +1,8 @@
 """Gridlock: traffic intersection sim. © 2026 Tiny Moosh Games Inc.
 
-    python main.py                          open the window
+    python main.py                          open the window (D toggles the debug view)
     python main.py --check                  start up headless, draw one frame, exit 0
-    python main.py --frames DIR [--seconds N] [--fps F] [--seed S]
+    python main.py --frames DIR [--seconds N] [--fps F] [--seed S] [--debug]
                                             render frames offscreen to DIR/frame_00000.png ...
 """
 import argparse
@@ -28,13 +28,15 @@ def run_check(seed):
     sim = Sim(seed=seed)
     sim.advance_to(3.0)
     surf = pygame.Surface((WIDTH, HEIGHT))
-    Renderer().draw(surf, sim)
+    renderer = Renderer()
+    renderer.draw(surf, sim)
+    renderer.draw(surf, sim, debug=True)
     pygame.quit()
     print("check ok")
     return 0
 
 
-def run_frames(out_dir, seconds, fps, seed):
+def run_frames(out_dir, seconds, fps, seed, debug=False):
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
     from gridlock.sim.world import Sim
@@ -46,7 +48,7 @@ def run_frames(out_dir, seconds, fps, seed):
     count = max(1, round(seconds * fps))
     for i in range(count):
         sim.advance_to(i / fps)
-        renderer.draw(surf, sim)
+        renderer.draw(surf, sim, debug)
         pygame.image.save(surf, os.path.join(out_dir, f"frame_{i:05d}.png"))
     pygame.quit()
     print(f"wrote {count} frames to {out_dir}")
@@ -65,15 +67,18 @@ def run_window(seed):
     renderer = Renderer()
     clock = pygame.time.Clock()
     elapsed = 0.0
+    debug = False
     running = True
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT or (
                     event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                 running = False
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_d:
+                debug = not debug
         elapsed += min(clock.get_time() / 1000, 0.25)
         sim.advance_to(elapsed)
-        renderer.draw(surf, sim)
+        renderer.draw(surf, sim, debug)
         screen.blit(surf, (0, 0))
         pygame.display.flip()
         clock.tick(FPS)
@@ -88,6 +93,8 @@ def main(argv=None):
     p.add_argument("--seconds", type=float, default=8.0, help="length of a --frames run")
     p.add_argument("--fps", type=int, default=FPS, help="frames per second for --frames")
     p.add_argument("--seed", type=int, default=1, help="random seed; the same seed repeats a run")
+    p.add_argument("--debug", action="store_true",
+                   help="draw the debug overlay in --frames output (press D in the window)")
     args = p.parse_args(argv)
 
     if args.check:
@@ -95,7 +102,7 @@ def main(argv=None):
         return run_check(args.seed)
     if args.frames:
         headless()
-        return run_frames(args.frames, args.seconds, args.fps, args.seed)
+        return run_frames(args.frames, args.seconds, args.fps, args.seed, args.debug)
     return run_window(args.seed)
 
 
