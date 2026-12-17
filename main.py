@@ -23,9 +23,12 @@ def headless():
 def run_check():
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
+    from gridlock.sim.world import Sim
     pygame.init()
+    sim = Sim()
+    sim.advance_to(3.0)
     surf = pygame.Surface((WIDTH, HEIGHT))
-    Renderer().draw(surf)
+    Renderer().draw(surf, sim)
     pygame.quit()
     print("check ok")
     return 0
@@ -34,13 +37,16 @@ def run_check():
 def run_frames(out_dir, seconds, fps):
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
+    from gridlock.sim.world import Sim
     pygame.init()
     os.makedirs(out_dir, exist_ok=True)
     surf = pygame.Surface((WIDTH, HEIGHT))
     renderer = Renderer()
+    sim = Sim()
     count = max(1, round(seconds * fps))
     for i in range(count):
-        renderer.draw(surf)
+        sim.advance_to(i / fps)
+        renderer.draw(surf, sim)
         pygame.image.save(surf, os.path.join(out_dir, f"frame_{i:05d}.png"))
     pygame.quit()
     print(f"wrote {count} frames to {out_dir}")
@@ -50,19 +56,24 @@ def run_frames(out_dir, seconds, fps):
 def run_window():
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
+    from gridlock.sim.world import Sim
     pygame.init()
+    sim = Sim()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Gridlock")
     surf = pygame.Surface((WIDTH, HEIGHT))
     renderer = Renderer()
     clock = pygame.time.Clock()
+    elapsed = 0.0
     running = True
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT or (
                     event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                 running = False
-        renderer.draw(surf)
+        elapsed += min(clock.get_time() / 1000, 0.25)
+        sim.advance_to(elapsed)
+        renderer.draw(surf, sim)
         screen.blit(surf, (0, 0))
         pygame.display.flip()
         clock.tick(FPS)
@@ -74,7 +85,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description="Gridlock traffic intersection sim")
     p.add_argument("--check", action="store_true", help="start headless, draw a frame, exit")
     p.add_argument("--frames", metavar="DIR", help="save rendered frames as PNGs to DIR")
-    p.add_argument("--seconds", type=float, default=2.0, help="length of a --frames run")
+    p.add_argument("--seconds", type=float, default=8.0, help="length of a --frames run")
     p.add_argument("--fps", type=int, default=FPS, help="frames per second for --frames")
     args = p.parse_args(argv)
 

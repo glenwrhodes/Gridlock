@@ -1,4 +1,6 @@
-"""Top-down drawing of the intersection."""
+"""Top-down drawing of the intersection and the cars on it."""
+import math
+
 import pygame
 
 from gridlock.sim import geometry as g
@@ -86,6 +88,51 @@ def _draw_stop_line(surf, view, ap):
     p0 = ap.point(g.STOP_T, 0.0)
     p1 = ap.point(g.STOP_T - depth, g.LANE_WIDTH - 0.35)
     surf.fill(WHITE, view.box(p0[0], p0[1], p1[0], p1[1]))
+
+
+CAR_COLOURS = [
+    (214, 64, 58), (60, 130, 214), (240, 196, 70), (236, 236, 232),
+    (70, 170, 110), (150, 90, 200), (230, 130, 50), (40, 44, 52),
+]
+_sprite_cache = {}
+
+
+def _car_sprite(colour_index, length_px, width_px, angle):
+    key = (colour_index % len(CAR_COLOURS), length_px, width_px, angle)
+    sprite = _sprite_cache.get(key)
+    if sprite is None:
+        body = CAR_COLOURS[key[0]]
+        roof = tuple(int(c * 0.82) for c in body)
+        glass = (34, 40, 52)
+        L, W = length_px, width_px
+        s = pygame.Surface((L, W), pygame.SRCALPHA)  # drawn facing +x (east)
+        rad = max(2, W // 4)
+        pygame.draw.rect(s, body, (0, 0, L, W), border_radius=rad)
+        pygame.draw.rect(s, roof, (int(L * 0.30), 2, int(L * 0.42), W - 4), border_radius=rad // 2)
+        pygame.draw.rect(s, glass, (int(L * 0.64), 3, max(2, int(L * 0.12)), W - 6), border_radius=2)
+        pygame.draw.rect(s, glass, (int(L * 0.20), 3, max(2, int(L * 0.09)), W - 6), border_radius=2)
+        pygame.draw.rect(s, (255, 246, 200), (L - 2, 2, 2, 3))      # headlights
+        pygame.draw.rect(s, (255, 246, 200), (L - 2, W - 5, 2, 3))
+        sprite = pygame.transform.rotate(s, angle)
+        _sprite_cache[key] = sprite
+    return sprite
+
+
+def draw_cars(surf, view, cars):
+    clip = surf.get_clip()
+    surf.set_clip(view.rect)
+    for car in cars:
+        dx, dy = car.approach.heading
+        angle = round(math.degrees(math.atan2(dy, dx)))
+        sprite = _car_sprite(car.colour, round(car.length * view.scale),
+                             round(car.width * view.scale), angle)
+        cx, cy = view.px(*car.centre())
+        r = sprite.get_rect(center=(round(cx), round(cy)))
+        shadow = pygame.Surface(r.size, pygame.SRCALPHA)
+        shadow.fill((0, 0, 0, 70))
+        surf.blit(shadow, r.move(2, 3))
+        surf.blit(sprite, r)
+    surf.set_clip(clip)
 
 
 def _draw_arrow(surf, view, ap, t):

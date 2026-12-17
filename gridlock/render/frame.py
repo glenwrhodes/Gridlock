@@ -1,7 +1,7 @@
 """Composes one full frame: intersection view on the left, side panel on the right."""
 import pygame
 
-from gridlock.render.scene import View, draw_intersection
+from gridlock.render.scene import View, draw_cars, draw_intersection
 
 WIDTH, HEIGHT = 1280, 720
 PANEL_BG = (24, 27, 33)
@@ -18,9 +18,14 @@ class Renderer:
         self.font_title = pygame.font.Font(None, 64)
         self.font_body = pygame.font.Font(None, 26)
         self.font_small = pygame.font.Font(None, 22)
+        self._road = None  # the static road layer, drawn once
 
-    def draw(self, surf):
-        draw_intersection(surf, self.view)
+    def draw(self, surf, sim):
+        if self._road is None:
+            self._road = pygame.Surface(self.view.rect.size)
+            draw_intersection(self._road, View(self._road.get_rect()))
+        surf.blit(self._road, self.view.rect)
+        draw_cars(surf, self.view, sim.cars)
         self._draw_panel(surf)
 
     def _draw_panel(self, surf):

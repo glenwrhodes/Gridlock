@@ -10,6 +10,9 @@ BOX_HALF = ROAD_WIDTH / 2        # the crossing box spans [-BOX_HALF, BOX_HALF] 
 STOP_GAP = 2.0                   # stop line sits this far back from the box edge
 STOP_T = -(BOX_HALF + STOP_GAP)  # stop line position along an approach (see Approach.point)
 VIEW_SIZE = 72.0                 # metres of world shown across the intersection view
+EDGE_MARGIN = 2.0                # cars appear/disappear this far beyond the view edge
+ENTRY_T = -(VIEW_SIZE / 2 + EDGE_MARGIN)  # front bumper position of a newly spawned car
+EXIT_T = VIEW_SIZE / 2 + EDGE_MARGIN      # a car leaves once its rear bumper passes this
 
 
 @dataclass(frozen=True)
@@ -38,3 +41,4 @@ APPROACHES = (
     Approach("EB", (1, 0)),   # from the west, heading east
     Approach("WB", (-1, 0)),  # from the east, heading west
 )
+APPROACH_BY_NAME = {ap.name: ap for ap in APPROACHES}
