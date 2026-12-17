@@ -12,6 +12,7 @@ class Car:
     approach: g.Approach
     t: float              # front bumper position along the approach, m (see Approach.point)
     speed: float          # m/s
+    desired_speed: float = 12.0  # m/s, the speed this driver cruises at on an open road
     colour: int = 0       # palette index, used only for drawing
     length: float = CAR_LENGTH
     width: float = CAR_WIDTH

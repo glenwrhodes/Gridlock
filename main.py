@@ -2,7 +2,7 @@
 
     python main.py                          open the window
     python main.py --check                  start up headless, draw one frame, exit 0
-    python main.py --frames DIR [--seconds N] [--fps F]
+    python main.py --frames DIR [--seconds N] [--fps F] [--seed S]
                                             render frames offscreen to DIR/frame_00000.png ...
 """
 import argparse
@@ -20,12 +20,12 @@ def headless():
     os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 
-def run_check():
+def run_check(seed):
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
     from gridlock.sim.world import Sim
     pygame.init()
-    sim = Sim()
+    sim = Sim(seed=seed)
     sim.advance_to(3.0)
     surf = pygame.Surface((WIDTH, HEIGHT))
     Renderer().draw(surf, sim)
@@ -34,7 +34,7 @@ def run_check():
     return 0
 
 
-def run_frames(out_dir, seconds, fps):
+def run_frames(out_dir, seconds, fps, seed):
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
     from gridlock.sim.world import Sim
@@ -42,7 +42,7 @@ def run_frames(out_dir, seconds, fps):
     os.makedirs(out_dir, exist_ok=True)
     surf = pygame.Surface((WIDTH, HEIGHT))
     renderer = Renderer()
-    sim = Sim()
+    sim = Sim(seed=seed)
     count = max(1, round(seconds * fps))
     for i in range(count):
         sim.advance_to(i / fps)
@@ -53,12 +53,12 @@ def run_frames(out_dir, seconds, fps):
     return 0
 
 
-def run_window():
+def run_window(seed):
     import pygame
     from gridlock.render.frame import Renderer, WIDTH, HEIGHT
     from gridlock.sim.world import Sim
     pygame.init()
-    sim = Sim()
+    sim = Sim(seed=seed)
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Gridlock")
     surf = pygame.Surface((WIDTH, HEIGHT))
@@ -87,15 +87,16 @@ def main(argv=None):
     p.add_argument("--frames", metavar="DIR", help="save rendered frames as PNGs to DIR")
     p.add_argument("--seconds", type=float, default=8.0, help="length of a --frames run")
     p.add_argument("--fps", type=int, default=FPS, help="frames per second for --frames")
+    p.add_argument("--seed", type=int, default=1, help="random seed; the same seed repeats a run")
     args = p.parse_args(argv)
 
     if args.check:
         headless()
-        return run_check()
+        return run_check(args.seed)
     if args.frames:
         headless()
-        return run_frames(args.frames, args.seconds, args.fps)
-    return run_window()
+        return run_frames(args.frames, args.seconds, args.fps, args.seed)
+    return run_window(args.seed)
 
 
 if __name__ == "__main__":
