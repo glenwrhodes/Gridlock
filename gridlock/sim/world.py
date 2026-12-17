@@ -1,10 +1,12 @@
 """The simulation: advances everything by fixed time steps."""
 import random
+from collections import namedtuple
 
 from gridlock.sim import geometry as g
 from gridlock.sim.car import COMFORT_DECEL, Car, desired_gap, idm_accel
 from gridlock.sim.signal import GREEN, SignalController
 from gridlock.sim.spawner import Spawner
+from gridlock.sim.stats import Stats
 
 DT = 1 / 60              # s, fixed time step
 CRUISE_SPEED = 12.0      # m/s (about 43 km/h), the average desired speed
@@ -12,6 +14,8 @@ SPEED_SPREAD = 0.15      # each driver's desired speed is within +/-15% of the a
 ARRIVALS_PER_HOUR = 600  # per approach
 COLOUR_COUNT = 8         # cars get a palette index in range(COLOUR_COUNT)
 ENTRY_GAP_FACTOR = 2.0   # a waiting car enters once the gap is this many times its desired gap
+
+Arrival = namedtuple("Arrival", "time desired_speed")  # a car waiting off screen to enter
 
 
 class Sim:
@@ -26,7 +30,8 @@ class Sim:
         names = [ap.name for ap in g.APPROACHES]
         self.spawner = Spawner(self.rng, names, rate_per_hour)
         self.lanes = {n: [] for n in names}    # cars in each lane, front first
-        self.waiting = {n: [] for n in names}  # arrivals queued off screen: desired speeds
+        self.waiting = {n: [] for n in names}  # Arrivals queued off screen, oldest first
+        self.stats = Stats(names)
         self.steps = 0
         self.spawned = 0
         self.exited = 0
@@ -45,7 +50,7 @@ class Sim:
             self.signal.step(DT)
         for name in self.spawner.due(self.time):
             desired = self.cruise_speed * self.rng.uniform(1 - SPEED_SPREAD, 1 + SPEED_SPREAD)
-            self.waiting[name].append(desired)
+            self.waiting[name].append(Arrival(self.time, desired))
         for name in self.lanes:
             if self.waiting[name]:
                 self._try_enter(name)
@@ -53,9 +58,14 @@ class Sim:
             light = self.light(name)
             for i, car in enumerate(lane):
                 car.plan(lane[i - 1] if i else None, light)
-        for lane in self.lanes.values():
+        for name, lane in self.lanes.items():
             for car in lane:
+                if car.is_queued():
+                    car.wait += DT
+                before = car.t
                 car.move(DT)
+                if before <= g.STOP_T < car.t:
+                    self.stats.record(name, self.time, car.wait)
             while lane and lane[0].has_exited():
                 lane.pop(0)
                 self.exited += 1
@@ -87,8 +97,8 @@ class Sim:
         down behind the car ahead with no more than comfortable braking. Otherwise it enters
         at the speed of the car ahead once there is a generous gap, or keeps waiting."""
         lane = self.lanes[name]
-        desired = self.waiting[name][0]
-        speed = desired
+        arrival = self.waiting[name][0]
+        desired = speed = arrival.desired_speed
         last = lane[-1] if lane else None
         if last is not None:
             gap = last.rear_t - g.ENTRY_T
@@ -100,6 +110,6 @@ class Sim:
         colour = self.rng.randrange(COLOUR_COUNT)
         if last is not None and colour == last.colour:  # neighbours never share a colour
             colour = (colour + 1 + self.rng.randrange(COLOUR_COUNT - 1)) % COLOUR_COUNT
-        lane.append(Car(g.APPROACH_BY_NAME[name], g.ENTRY_T, speed,
-                        desired_speed=desired, colour=colour))
+        lane.append(Car(g.APPROACH_BY_NAME[name], g.ENTRY_T, speed, desired_speed=desired,
+                        colour=colour, wait=self.time - arrival.time))
         self.spawned += 1

@@ -102,8 +102,14 @@ def _draw_queue_label(surf, view, sim, ap, font):
         y += r.get_height()
 
 
+LEGEND_SIZE = (292, 186)
+
+
 def draw_legend(surf, x, y, font):
-    """Key for the debug overlay, drawn in the side panel. Returns the next free y."""
+    """Key for the debug overlay on a dark translucent card. Returns the next free y."""
+    card = pygame.Surface(LEGEND_SIZE, pygame.SRCALPHA)
+    pygame.draw.rect(card, LABEL_BG, card.get_rect(), border_radius=8)
+    surf.blit(card, (x - 12, y - 10))
     surf.blit(font.render("DEBUG VIEW", True, LABEL_TEXT), (x, y))
     y += 28
     rows = [((80, 220, 120), "following, not braking"),
@@ -119,6 +125,5 @@ def draw_legend(surf, x, y, font):
     pygame.draw.rect(surf, GHOST, ghost, 2)
     surf.blit(font.render("red light's stopped 'ghost' car", True, LABEL_DIM), (x + 40, y))
     y += 24
-    surf.blit(font.render("queue = stopped or crawling, plus off screen", True, LABEL_DIM),
-              (x, y))
+    surf.blit(font.render("queue: crawling/stopped + off screen", True, LABEL_DIM), (x, y))
     return y + 24

@@ -3,7 +3,7 @@ import unittest
 from gridlock.sim import geometry as g
 from gridlock.sim.car import STOP_LINE
 from gridlock.sim.signal import GREEN, RED, Timings
-from gridlock.sim.world import DT, Sim
+from gridlock.sim.world import DT, Arrival, Sim
 
 
 def footprint(car):
@@ -63,7 +63,7 @@ class LightsTest(unittest.TestCase):
     def test_queue_length_counts_cars_waiting_off_screen(self):
         sim = Sim(rate_per_hour=0)
         sim.add_car("EB", t=g.ENTRY_T + 3.0, speed=0.0, desired_speed=0.001)  # blocks the entrance
-        sim.waiting["EB"].extend([12.0, 11.0])
+        sim.waiting["EB"].extend([Arrival(0.0, 12.0), Arrival(0.0, 11.0)])
         sim.step()
         self.assertEqual(sim.queue_length("EB"), (1, 2))
 
@@ -77,7 +77,7 @@ class LightsTest(unittest.TestCase):
 
     def test_no_crashes_and_no_red_running(self):
         sim = Sim(seed=21, rate_per_hour=600)
-        last_t = {}
+        last_t = {}  # id -> (car, previous t); holding the car keeps its id from being reused
         for _ in range(round(10 * 60 / DT)):  # ten minutes, about 12 light cycles
             sim.step()
             ns = [footprint(c) for n in ("NB", "SB") for c in sim.lanes[n]]
@@ -87,11 +87,11 @@ class LightsTest(unittest.TestCase):
                     self.assertFalse(overlap(a, b), f"crash at {sim.time:.2f}s")
             for name, lane in sim.lanes.items():
                 for car in lane:
-                    before = last_t.get(id(car))
+                    before = last_t.get(id(car), (None, None))[1]
                     if before is not None and before <= g.STOP_T < car.t:
                         self.assertTrue(sim.light(name) == GREEN or car.committed,
                                         f"{name} ran the red at {sim.time:.2f}s")
-                    last_t[id(car)] = car.t
+                    last_t[id(car)] = (car, car.t)
         self.assertGreater(sim.exited, 300)
 
 

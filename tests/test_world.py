@@ -2,7 +2,7 @@ import unittest
 
 from gridlock.sim import car as c
 from gridlock.sim import geometry as g
-from gridlock.sim.world import CRUISE_SPEED, SPEED_SPREAD, Sim
+from gridlock.sim.world import CRUISE_SPEED, SPEED_SPREAD, Arrival, Sim
 
 
 def snapshot(sim):
@@ -83,10 +83,10 @@ class FollowingTest(unittest.TestCase):
     def test_new_car_waits_until_the_entrance_is_clear(self):
         sim = Sim(rate_per_hour=0, lights=False)
         blocker = sim.add_car("WB", t=g.ENTRY_T + 6.0, speed=0.0, desired_speed=0.001)
-        sim.waiting["WB"].append(12.0)
+        sim.waiting["WB"].append(Arrival(0.0, 12.0))
         for _ in range(60):
             sim.step()
-        self.assertEqual(sim.waiting["WB"], [12.0])
+        self.assertEqual(sim.waiting["WB"], [Arrival(0.0, 12.0)])
         self.assertEqual(len(sim.lanes["WB"]), 1)
         sim.lanes["WB"].remove(blocker)
         sim.step()

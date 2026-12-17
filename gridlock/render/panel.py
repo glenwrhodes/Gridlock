@@ -118,6 +118,38 @@ class ControlPanel:
             hint = "Click - / +, scroll, or Up/Down and Left/Right (Shift: x5)"
             surf.blit(self.font_small.render(hint, True, DIM), (x, self.hint_y))
 
+    def draw_stats(self, surf, sim, y):
+        """Throughput and waits per direction, over the stats window. Returns the next free y."""
+        st = sim.stats
+        now = sim.time
+        x = self.rect.x + 32
+        right = self.rect.right - 32
+        cols = [right - 250, right - 160, right - 70, right]  # right edges of the 4 columns
+        title = f"MEASURED  (last {st.window / 60:g} min)"
+        surf.blit(self.font_small.render(title, True, DIM), (x, y))
+        y += 22
+        for text, cx in zip(("cars/min", "avg wait", "longest", "total"), cols):
+            img = self.font_small.render(text, True, DIM)
+            surf.blit(img, (cx - img.get_width(), y))
+        y += 20
+        rows = [(n, [n]) for n in ("NB", "SB", "EB", "WB")] + [("All", list(st.names))]
+        for label, names in rows:
+            if label == "All":
+                pygame.draw.line(surf, BUTTON_EDGE, (x, y + 1), (right, y + 1))
+                y += 4
+            rate = st.per_minute(names, now)
+            avg, longest = st.avg_wait(names, now), st.max_wait(names, now)
+            cells = ["-" if rate is None else f"{rate:.1f}",
+                     "-" if avg is None else f"{avg:.1f} s",
+                     "-" if longest is None else f"{longest:.0f} s",
+                     str(st.count(names))]
+            surf.blit(self.font.render(label, True, TEXT), (x, y))
+            for text, cx in zip(cells, cols):
+                img = self.font.render(text, True, TEXT)
+                surf.blit(img, (cx - img.get_width(), y))
+            y += 23
+        return y
+
     def _draw_status(self, surf, sim, x, y):
         sig = sim.signal
         axis, colour, _ = sig.phases()[sig.phase]

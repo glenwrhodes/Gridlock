@@ -33,16 +33,16 @@ class Renderer:
         draw_signals(surf, self.view, sim.light)
         if debug:
             draw_debug(surf, self.view, sim, self.font_small)
-        self._draw_panel(surf, sim, debug, interactive)
+            draw_legend(surf, self.view.rect.x + 24, self.view.rect.y + 20, self.font_small)
+        self._draw_panel(surf, sim, interactive)
 
-    def _draw_panel(self, surf, sim, debug, interactive):
+    def _draw_panel(self, surf, sim, interactive):
         surf.fill(PANEL_BG, self.panel)
         x = self.panel.x + 32
         surf.blit(self.font_title.render("GRIDLOCK", True, TEXT), (x, 32))
         surf.blit(self.font_body.render("Traffic intersection sim", True, DIM), (x, 84))
         self.controls.draw(surf, sim, interactive)
-        if debug:
-            draw_legend(surf, x, self.controls.bottom + 8, self.font_small)
+        self.controls.draw_stats(surf, sim, self.controls.bottom + 6)
         label = self.font_small.render(COPYRIGHT, True, DIM)
         surf.blit(label, (self.panel.right - label.get_width() - 16,
                           self.panel.bottom - label.get_height() - 12))
