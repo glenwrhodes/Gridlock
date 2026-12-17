@@ -11,7 +11,7 @@ from gridlock.sim.stats import Stats
 DT = 1 / 60              # s, fixed time step
 CRUISE_SPEED = 12.0      # m/s (about 43 km/h), the average desired speed
 SPEED_SPREAD = 0.15      # each driver's desired speed is within +/-15% of the average
-ARRIVALS_PER_HOUR = 600  # per approach
+ARRIVALS_PER_HOUR = 500  # per approach; 20 s / 20 s greens carry this with room to spare
 COLOUR_COUNT = 8         # cars get a palette index in range(COLOUR_COUNT)
 ENTRY_GAP_FACTOR = 2.0   # a waiting car enters once the gap is this many times its desired gap
 
@@ -32,6 +32,7 @@ class Sim:
         self.lanes = {n: [] for n in names}    # cars in each lane, front first
         self.waiting = {n: [] for n in names}  # Arrivals queued off screen, oldest first
         self.stats = Stats(names)
+        self.timing_changes = []  # (sim time a new timing took effect, {field: (old, new)})
         self.steps = 0
         self.spawned = 0
         self.exited = 0
@@ -47,7 +48,13 @@ class Sim:
     def step(self):
         self.steps += 1
         if self.signal:
+            old = self.signal.timings
             self.signal.step(DT)
+            if self.signal.timings is not old:
+                new = self.signal.timings
+                diff = {f: (getattr(old, f), getattr(new, f)) for f in vars(new)
+                        if getattr(old, f) != getattr(new, f)}
+                self.timing_changes.append((self.time, diff))
         for name in self.spawner.due(self.time):
             desired = self.cruise_speed * self.rng.uniform(1 - SPEED_SPREAD, 1 + SPEED_SPREAD)
             self.waiting[name].append(Arrival(self.time, desired))
@@ -69,6 +76,7 @@ class Sim:
             while lane and lane[0].has_exited():
                 lane.pop(0)
                 self.exited += 1
+        self.stats.maybe_sample(self.time)
 
     def queue_length(self, name):
         """(cars queued on screen before the stop line, cars waiting off screen to enter)."""

@@ -61,7 +61,7 @@ class WindowInputTest(unittest.TestCase):
         self.assertFalse(app.running)                    # QUIT ended the loop
         self.assertEqual(controls.get(app.sim, "green_ns"), (20, 23))
         self.assertEqual(controls.get(app.sim, "green_ew"), (20, 25))
-        self.assertEqual(controls.get(app.sim, "rate_EB"), (500, None))
+        self.assertEqual(controls.get(app.sim, "rate_EB"), (400, None))  # 500 - 2 notches
         self.assertTrue(app.debug)                       # D toggled the debug view
 
     def test_minus_stops_at_the_bottom_of_the_range(self):

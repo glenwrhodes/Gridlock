@@ -25,10 +25,10 @@ class Control:
         return f"{text} s" if self.unit == "s" else f"{text}/h"
 
 
-TIMING, ARRIVALS = "Signal timing", "Arrivals (cars per hour)"
+TIMING, ARRIVALS = "Signal timing", "Arrivals (cars/h)"
 CONTROLS = [
-    Control("green_ns", "North-south green", TIMING, 5, 90, 1, "s"),
-    Control("green_ew", "East-west green", TIMING, 5, 90, 1, "s"),
+    Control("green_ns", "N-S green", TIMING, 5, 90, 1, "s"),
+    Control("green_ew", "E-W green", TIMING, 5, 90, 1, "s"),
     Control("yellow", "Yellow", TIMING, 2, 6, 0.5, "s"),
     Control("all_red", "All red", TIMING, 0, 5, 0.5, "s"),
     Control("rate_NB", "Northbound", ARRIVALS, 0, 1500, 50, "/h"),

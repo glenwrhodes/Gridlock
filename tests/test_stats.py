@@ -77,7 +77,7 @@ class SimWaitTest(unittest.TestCase):
 
 class TimingEffectTest(unittest.TestCase):
     def test_longer_ns_green_cuts_ns_waits_and_raises_ew_waits(self):
-        sim = Sim(seed=2)
+        sim = Sim(seed=2, rate_per_hour=600)
         sched = Schedule([parse_change("480:green_ns=35")])
         sched.run_until(sim, 480)
         ns_before, ew_before = sim.stats.avg_wait(NS, 480), sim.stats.avg_wait(EW, 480)
@@ -85,6 +85,37 @@ class TimingEffectTest(unittest.TestCase):
         ns_after, ew_after = sim.stats.avg_wait(NS, 960), sim.stats.avg_wait(EW, 960)
         self.assertLess(ns_after, ns_before * 0.6)
         self.assertGreater(ew_after, ew_before * 2)
+
+
+class HistoryTest(unittest.TestCase):
+    def test_history_samples_every_five_seconds_per_group(self):
+        sim = Sim(seed=1)
+        sim.advance_to(60)
+        for group in ("N-S", "E-W"):
+            times = [t for t, _, _ in sim.stats.history[group]]
+            self.assertEqual(times, [5.0 * i for i in range(1, 13)])
+        t, rate, wait = sim.stats.history["N-S"][0]
+        self.assertIsNone(rate)                     # too early for a rate at 5 s
+        t, rate, wait = sim.stats.history["N-S"][-1]
+        self.assertAlmostEqual(rate, sim.stats.per_minute(["NB", "SB"], 60.0))
+
+    def test_group_figures_add_up(self):
+        sim = Sim(seed=3)
+        sim.advance_to(300)
+        s, now = sim.stats, sim.time
+        self.assertAlmostEqual(s.per_minute(["NB", "SB"], now),
+                               s.per_minute(["NB"], now) + s.per_minute(["SB"], now))
+        self.assertEqual(s.count(["EB", "WB"]), s.count(["EB"]) + s.count(["WB"]))
+
+    def test_timing_changes_logged_when_they_take_effect(self):
+        sim = Sim(rate_per_hour=0)
+        sched = Schedule([parse_change(c) for c in
+                          ("180:green_ns=35", "420:green_ns=20", "420:green_ew=35")])
+        sched.run_until(sim, 600)
+        self.assertEqual([(round(t, 2), d) for t, d in sim.timing_changes], [
+            (198.5, {"green_ns": (20.0, 35.0)}),          # next phase after 180 s
+            (437.0, {"green_ns": (35.0, 20.0), "green_ew": (20.0, 35.0)}),
+        ])
 
 
 if __name__ == "__main__":

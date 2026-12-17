@@ -1,8 +1,9 @@
 """Composes one full frame: intersection view on the left, side panel on the right."""
 import pygame
 
+from gridlock.render.charts import draw_time_chart
 from gridlock.render.debug import draw_debug, draw_legend
-from gridlock.render.panel import ControlPanel
+from gridlock.render.panel import GROUP_COLOUR, ControlPanel
 from gridlock.render.scene import View, draw_cars, draw_intersection, draw_signals
 
 WIDTH, HEIGHT = 1280, 720
@@ -20,7 +21,7 @@ class Renderer:
         self.font_title = pygame.font.Font(None, 64)
         self.font_body = pygame.font.Font(None, 26)
         self.font_small = pygame.font.Font(None, 22)
-        self.controls = ControlPanel(self.panel, self.font_body, self.font_small, top=122)
+        self.controls = ControlPanel(self.panel, self.font_body, self.font_small, top=76)
         self._road = None  # the static road layer, drawn once
 
     def draw(self, surf, sim, debug=False, interactive=False):
@@ -39,10 +40,26 @@ class Renderer:
     def _draw_panel(self, surf, sim, interactive):
         surf.fill(PANEL_BG, self.panel)
         x = self.panel.x + 32
-        surf.blit(self.font_title.render("GRIDLOCK", True, TEXT), (x, 32))
-        surf.blit(self.font_body.render("Traffic intersection sim", True, DIM), (x, 84))
+        title = self.font_title.render("GRIDLOCK", True, TEXT)
+        surf.blit(title, (x, 20))
+        surf.blit(self.font_body.render("Traffic intersection sim", True, DIM),
+                  (x + title.get_width() + 18, 40))
         self.controls.draw(surf, sim, interactive)
-        self.controls.draw_stats(surf, sim, self.controls.bottom + 6)
+        y = self.controls.draw_stats(surf, sim, self.controls.bottom + 2)
+        self._draw_charts(surf, sim, y + 34)
         label = self.font_small.render(COPYRIGHT, True, DIM)
         surf.blit(label, (self.panel.right - label.get_width() - 16,
                           self.panel.bottom - label.get_height() - 12))
+
+
+    def _draw_charts(self, surf, sim, top):
+        hist = sim.stats.history
+        left, right = self.panel.x + 62, self.panel.right - 72
+        h = 100
+        charts = [("Throughput, cars per minute", 1), ("Average wait, seconds", 2)]
+        for i, (title, idx) in enumerate(charts):
+            rect = pygame.Rect(left, top + i * (h + 48), right - left, h)
+            series = [(g, GROUP_COLOUR[g], [(s[0], s[idx]) for s in hist[g]])
+                      for g in ("N-S", "E-W")]
+            draw_time_chart(surf, rect, title, series, sim.time, sim.timing_changes,
+                            self.font_small, show_key=(i == 0))
