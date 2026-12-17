@@ -59,8 +59,8 @@ def draw_intersection(surf, view):
 
 def _draw_centre_lines(surf, view, half):
     """Double yellow line down the middle of every arm, stopping at the crossing box."""
-    gap = 0.15
-    w = 0.22
+    gap = max(0.15, 1.5 / view.scale)
+    w = max(0.22, 2 / view.scale)
     b = g.BOX_HALF
     for sign in (-1, 1):
         for off in (gap, -gap - w):
@@ -72,7 +72,7 @@ def _draw_centre_lines(surf, view, half):
 
 def _draw_edge_lines(surf, view, half):
     """Solid white lines along the outer edge of each lane, broken by the crossing box."""
-    w = 0.15
+    w = max(0.15, 1.5 / view.scale)
     e = g.ROAD_WIDTH / 2 - 0.35
     b = g.BOX_HALF
     for sign in (-1, 1):
@@ -84,7 +84,7 @@ def _draw_edge_lines(surf, view, half):
 
 def _draw_stop_line(surf, view, ap):
     """Thick white bar across the incoming lane only."""
-    depth = 0.45
+    depth = max(0.45, 3 / view.scale)
     p0 = ap.point(g.STOP_T, 0.0)
     p1 = ap.point(g.STOP_T - depth, g.LANE_WIDTH - 0.35)
     surf.fill(WHITE, view.box(p0[0], p0[1], p1[0], p1[1]))
@@ -92,7 +92,7 @@ def _draw_stop_line(surf, view, ap):
 
 CAR_COLOURS = [
     (214, 64, 58), (60, 130, 214), (240, 196, 70), (236, 236, 232),
-    (70, 170, 110), (150, 90, 200), (230, 130, 50), (40, 44, 52),
+    (70, 170, 110), (150, 90, 200), (230, 130, 50), (40, 160, 170),
 ]
 _sprite_cache = {}
 
@@ -152,6 +152,49 @@ def draw_cars(surf, view, cars):
         surf.blit(shadow, shadow.get_rect(center=(centre[0] + 2, centre[1] + 3)))
         surf.blit(sprite, sprite.get_rect(center=centre))
     surf.set_clip(clip)
+
+
+LAMP_DIM = {"red": (74, 26, 24), "yellow": (74, 62, 22), "green": (22, 62, 34)}
+LAMP_LIT = {"red": (255, 64, 50), "yellow": (255, 200, 40), "green": (70, 235, 120)}
+LAMP_R = 4         # px
+LAMP_SPACING = 10  # px between lamp centres
+_glow_cache = {}
+
+
+def _glow(colour, radius):
+    key = (colour, radius)
+    s = _glow_cache.get(key)
+    if s is None:
+        s = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+        for r, alpha in ((radius, 40), (radius * 2 // 3, 80)):
+            pygame.draw.circle(s, (*colour, alpha), (radius, radius), r)
+        _glow_cache[key] = s
+    return s
+
+
+def draw_signals(surf, view, light_of):
+    """A three-lamp signal head on the sidewalk beside each stop line.
+    `light_of(name)` gives 'green', 'yellow' or 'red' for an approach."""
+    lateral = g.ROAD_WIDTH / 2 + 0.3 + SIDEWALK_W / 2  # middle of the sidewalk, driver's right
+    for ap in g.APPROACHES:
+        cx, cy = view.px(*ap.point(g.STOP_T - 1.0, lateral))
+        dx, dy = ap.heading[0], -ap.heading[1]   # travel direction on screen
+        nx, ny = -dy, dx
+        half_len, half_w = LAMP_SPACING + LAMP_R + 3, LAMP_R + 3
+        corners = [(cx + dx * a * half_len + nx * b * half_w, cy + dy * a * half_len + ny * b * half_w)
+                   for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+        pygame.draw.polygon(surf, (22, 24, 28), corners)
+        pygame.draw.polygon(surf, (90, 92, 98), corners, 1)
+        lit = light_of(ap.name)
+        # red nearest the crossing, then yellow, then green
+        for k, colour in ((1, "red"), (0, "yellow"), (-1, "green")):
+            p = (round(cx + dx * k * LAMP_SPACING), round(cy + dy * k * LAMP_SPACING))
+            if colour == lit:
+                glow = _glow(LAMP_LIT[colour], LAMP_R * 3)
+                surf.blit(glow, glow.get_rect(center=p))
+                pygame.draw.circle(surf, LAMP_LIT[colour], p, LAMP_R)
+            else:
+                pygame.draw.circle(surf, LAMP_DIM[colour], p, LAMP_R)
 
 
 def _draw_arrow(surf, view, ap, t):

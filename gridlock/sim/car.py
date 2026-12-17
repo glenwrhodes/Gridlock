@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from gridlock.sim import geometry as g
+from gridlock.sim.signal import GREEN, YELLOW
 
 CAR_LENGTH = 4.5  # m
 CAR_WIDTH = 1.8   # m
@@ -38,6 +39,11 @@ def idm_accel(v, v0, gap=None, dv=0.0):
     return max(a, -MAX_DECEL)
 
 
+def can_stop_comfortably(v, distance):
+    """True if a car at speed v can stop within `distance` metres braking at COMFORT_DECEL."""
+    return v * v / (2 * COMFORT_DECEL) <= distance
+
+
 def equilibrium_gap(v, v0):
     """Steady following gap at speed v behind a leader also going v."""
     ratio = 1 - (v / v0) ** DELTA
@@ -55,6 +61,7 @@ class Car:
     width: float = CAR_WIDTH
     accel: float = 0.0    # m/s^2, from the last step
     braking: bool = False
+    committed: bool = False  # decided to go through on yellow, so ignores the light
 
     @property
     def rear_t(self):
@@ -67,13 +74,28 @@ class Car:
     def has_exited(self):
         return self.rear_t > g.EXIT_T
 
-    def plan(self, leader):
-        """Choose this step's acceleration given the car ahead (or None)."""
+    def obeys_light(self, light):
+        """Does this car treat the stop line as a stopped car, given its light colour?
+
+        Past the line: never. Green: no. Yellow: stop only if it can stop comfortably,
+        otherwise commit and go through. Red: stop, unless it already committed on yellow."""
+        if self.t > g.STOP_T or light == GREEN:
+            self.committed = False
+            return False
+        if light == YELLOW and not self.committed:
+            self.committed = not can_stop_comfortably(self.speed, g.STOP_T - self.t)
+        return not self.committed
+
+    def plan(self, leader, light=GREEN):
+        """Choose this step's acceleration given the car ahead (or None) and its light."""
+        v, v0 = self.speed, self.desired_speed
         if leader is None:
-            self.accel = idm_accel(self.speed, self.desired_speed)
+            a = idm_accel(v, v0)
         else:
-            self.accel = idm_accel(self.speed, self.desired_speed,
-                                   gap=leader.rear_t - self.t, dv=self.speed - leader.speed)
+            a = idm_accel(v, v0, gap=leader.rear_t - self.t, dv=v - leader.speed)
+        if self.obeys_light(light):
+            a = min(a, idm_accel(v, v0, gap=g.STOP_OBSTACLE_T - self.t, dv=v))
+        self.accel = a
 
     def move(self, dt):
         """Advance by dt with constant acceleration, never rolling backwards."""

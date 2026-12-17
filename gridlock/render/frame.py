@@ -1,7 +1,7 @@
 """Composes one full frame: intersection view on the left, side panel on the right."""
 import pygame
 
-from gridlock.render.scene import View, draw_cars, draw_intersection
+from gridlock.render.scene import View, draw_cars, draw_intersection, draw_signals
 
 WIDTH, HEIGHT = 1280, 720
 PANEL_BG = (24, 27, 33)
@@ -26,6 +26,7 @@ class Renderer:
             draw_intersection(self._road, View(self._road.get_rect()))
         surf.blit(self._road, self.view.rect)
         draw_cars(surf, self.view, sim.cars)
+        draw_signals(surf, self.view, sim.light)
         self._draw_panel(surf)
 
     def _draw_panel(self, surf):

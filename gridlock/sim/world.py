@@ -3,6 +3,7 @@ import random
 
 from gridlock.sim import geometry as g
 from gridlock.sim.car import COMFORT_DECEL, Car, desired_gap, idm_accel
+from gridlock.sim.signal import GREEN, SignalController
 from gridlock.sim.spawner import Spawner
 
 DT = 1 / 60              # s, fixed time step
@@ -14,11 +15,13 @@ ENTRY_GAP_FACTOR = 2.0   # a waiting car enters once the gap is this many times 
 
 
 class Sim:
-    """Step 4: random arrivals on all four approaches, IDM car following within each lane.
-    No traffic lights yet, so crossing traffic still passes through itself in the middle."""
+    """Random arrivals on all four approaches, IDM car following within each lane, and a
+    two-phase fixed-time signal. `lights=False` runs with no signal (everything green)."""
 
-    def __init__(self, seed=1, rate_per_hour=ARRIVALS_PER_HOUR, cruise_speed=CRUISE_SPEED):
+    def __init__(self, seed=1, rate_per_hour=ARRIVALS_PER_HOUR, cruise_speed=CRUISE_SPEED,
+                 lights=True, timings=None):
         self.rng = random.Random(seed)
+        self.signal = SignalController(timings) if lights else None
         self.cruise_speed = cruise_speed
         names = [ap.name for ap in g.APPROACHES]
         self.spawner = Spawner(self.rng, names, rate_per_hour)
@@ -38,21 +41,28 @@ class Sim:
 
     def step(self):
         self.steps += 1
+        if self.signal:
+            self.signal.step(DT)
         for name in self.spawner.due(self.time):
             desired = self.cruise_speed * self.rng.uniform(1 - SPEED_SPREAD, 1 + SPEED_SPREAD)
             self.waiting[name].append(desired)
         for name in self.lanes:
             if self.waiting[name]:
                 self._try_enter(name)
-        for lane in self.lanes.values():
+        for name, lane in self.lanes.items():
+            light = self.light(name)
             for i, car in enumerate(lane):
-                car.plan(lane[i - 1] if i else None)
+                car.plan(lane[i - 1] if i else None, light)
         for lane in self.lanes.values():
             for car in lane:
                 car.move(DT)
             while lane and lane[0].has_exited():
                 lane.pop(0)
                 self.exited += 1
+
+    def light(self, name):
+        """Current light colour for an approach."""
+        return self.signal.state(name) if self.signal else GREEN
 
     def advance_to(self, seconds):
         """Step until sim time reaches `seconds` (whole steps only)."""

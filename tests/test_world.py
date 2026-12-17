@@ -64,7 +64,7 @@ class FollowingTest(unittest.TestCase):
         self.assertGreater(min_gap, 1.0)
 
     def test_fast_car_brakes_and_settles_behind_slow_car(self):
-        sim = Sim(rate_per_hour=0)
+        sim = Sim(rate_per_hour=0, lights=False)
         # Start far up the road (off screen) so there is room to settle before the exit.
         slow = sim.add_car("EB", t=-200.0, speed=8.0)
         fast = sim.add_car("EB", t=-240.0, speed=14.0)
@@ -81,7 +81,7 @@ class FollowingTest(unittest.TestCase):
         self.assertAlmostEqual(gap, c.equilibrium_gap(8.0, 14.0), delta=1.0)
 
     def test_new_car_waits_until_the_entrance_is_clear(self):
-        sim = Sim(rate_per_hour=0)
+        sim = Sim(rate_per_hour=0, lights=False)
         blocker = sim.add_car("WB", t=g.ENTRY_T + 6.0, speed=0.0, desired_speed=0.001)
         sim.waiting["WB"].append(12.0)
         for _ in range(60):

@@ -9,7 +9,10 @@ ROAD_WIDTH = 2 * LANE_WIDTH      # one lane each way
 BOX_HALF = ROAD_WIDTH / 2        # the crossing box spans [-BOX_HALF, BOX_HALF] on both axes
 STOP_GAP = 2.0                   # stop line sits this far back from the box edge
 STOP_T = -(BOX_HALF + STOP_GAP)  # stop line position along an approach (see Approach.point)
-VIEW_SIZE = 72.0                 # metres of world shown across the intersection view
+# A red light acts like a stopped car whose rear is here. Cars keep a 2 m gap (IDM s0) to it,
+# so their front bumpers come to rest about half a metre short of the stop line.
+STOP_OBSTACLE_T = STOP_T + 1.5
+VIEW_SIZE = 120.0                # metres of world shown across the intersection view
 EDGE_MARGIN = 2.0                # cars appear/disappear this far beyond the view edge
 ENTRY_T = -(VIEW_SIZE / 2 + EDGE_MARGIN)  # front bumper position of a newly spawned car
 EXIT_T = VIEW_SIZE / 2 + EDGE_MARGIN      # a car leaves once its rear bumper passes this
