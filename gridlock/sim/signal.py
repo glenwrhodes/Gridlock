@@ -1,5 +1,5 @@
 """Fixed-time two-phase traffic signal: north-south, then east-west."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 GREEN, YELLOW, RED = "green", "yellow", "red"
 NS, EW = "NS", "EW"
@@ -23,8 +23,16 @@ class SignalController:
 
     def __init__(self, timings=None):
         self.timings = timings or Timings()
+        self.pending = None  # new Timings waiting for the next phase change
         self.phase = 0
         self.elapsed = 0.0  # seconds into the current phase
+
+    def set_timing(self, field, value):
+        """Change one timing. The phase running now keeps its length; the new value is used
+        from the next phase change on."""
+        base = self.pending or self.timings
+        new = replace(base, **{field: value})
+        self.pending = None if new == self.timings else new
 
     def phases(self):
         t = self.timings
@@ -39,6 +47,8 @@ class SignalController:
                 break
             self.elapsed -= duration
             self.phase = (self.phase + 1) % 6
+            if self.pending is not None:
+                self.timings, self.pending = self.pending, None
 
     def axis_state(self, axis):
         active, colour, _ = self.phases()[self.phase]
