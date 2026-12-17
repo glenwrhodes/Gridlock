@@ -14,6 +14,8 @@ class Spawner:
         self.next_time = {name: self._gap() for name in approach_names}
 
     def _gap(self):
+        if self.rate_per_hour <= 0:
+            return float("inf")
         return self.rng.expovariate(self.rate_per_hour / 3600.0)
 
     def due(self, now):
