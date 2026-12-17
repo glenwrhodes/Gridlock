@@ -115,8 +115,9 @@ def run_sweep(png, rush, n_seeds, warmup, measure, total_green, step):
                           rates)
     baseline = results.pop()  # today's timings, run on the same seeds for comparison
     best = sweep.best(results)
-    print(f"{len(splits)} splits x {len(seeds)} seeds: {warmup / 60:g} min warm-up, then cars "
-          f"arriving over {measure / 60:g} min ({time.time() - t0:.0f} s).  Average wait (s):")
+    print(f"{len(splits)} splits x {len(seeds)} seeds: {sweep.duration_text(warmup)} warm-up, "
+          f"then cars arriving over {sweep.duration_text(measure)} "
+          f"({time.time() - t0:.0f} s).  Average wait (s):")
     print("   N-S  E-W   all cars  (best-worst seed)   N-S cars  E-W cars")
     for r in [baseline] + results:
         mark = "  <- best" if r is best else ("  (today)" if r is baseline else "")
@@ -172,18 +173,36 @@ def main(argv=None):
     schedule = Schedule(args.change)
 
     if args.sweep:
-        return run_sweep(args.sweep, args.rush_hour, args.seeds, args.warmup, args.measure,
-                         args.total_green, args.step)
+        return guarded(run_sweep, args.sweep, args.rush_hour, args.seeds, args.warmup,
+                       args.measure, args.total_green, args.step)
     if args.check:
         headless()
-        return run_check(args.seed, schedule, args.rush_hour)
+        return guarded(run_check, args.seed, schedule, args.rush_hour)
     if args.frames:
         headless()
-        return run_frames(args.frames, args.seconds, args.fps, args.seed, args.debug, schedule,
-                          args.rush_hour)
+        return guarded(run_frames, args.frames, args.seconds, args.fps, args.seed, args.debug,
+                       schedule, args.rush_hour)
     run_window(args.seed, args.debug, schedule, rush=args.rush_hour)
     return 0
 
 
+def guarded(fn, *args):
+    """Run a windowless mode. Any error is written to gridlock-error.log (and stderr, when
+    there is one) and becomes exit code 1, so the packaged --windowed exe never shows an
+    error box that would hang an automated run."""
+    try:
+        return fn(*args)
+    except Exception:
+        import traceback
+        text = traceback.format_exc()
+        with open("gridlock-error.log", "w", encoding="utf-8") as f:
+            f.write(text)
+        if sys.stderr:
+            sys.stderr.write(text)
+        return 1
+
+
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()  # --sweep's worker processes in the packaged exe
     sys.exit(main())

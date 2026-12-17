@@ -3,6 +3,7 @@ import pygame
 
 from gridlock.render.charts import nice_ceiling
 from gridlock.render.panel import GROUP_COLOUR
+from gridlock.sweep import duration_text
 
 BG = (24, 27, 33)
 TEXT = (225, 228, 232)
@@ -24,8 +25,8 @@ def draw_sweep_chart(path, results, best, baseline, total_green, seeds, warmup, 
     f_small = pygame.font.Font(None, 21)
 
     surf.blit(f_title.render(f"Best green split, {rates_text}", True, TEXT), (40, 24))
-    sub = (f"Average wait of all cars arriving over {measure / 60:g} min after a "
-           f"{warmup / 60:g} min warm-up, {len(seeds)} seeds. N-S + E-W green = "
+    sub = (f"Average wait of all cars arriving over {duration_text(measure)} after a "
+           f"{duration_text(warmup)} warm-up, {len(seeds)} seeds. N-S + E-W green = "
            f"{total_green:g} s. Band: best to worst seed.")
     surf.blit(f_small.render(sub, True, DIM), (40, 58))
 

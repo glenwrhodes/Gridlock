@@ -110,5 +110,10 @@ def sweep(splits, seeds, warmup, measure, rates, workers=None):
     return out
 
 
+def duration_text(seconds):
+    """600 -> '10 min', 40 -> '40 s'."""
+    return f"{seconds / 60:g} min" if seconds % 60 == 0 else f"{seconds:g} s"
+
+
 def best(results):
     return min(results, key=lambda r: r.avg_all)

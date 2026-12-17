@@ -6,3 +6,7 @@ venv/
 frames/
 captures/
 out/
+build/
+dist/
+*.spec
+gridlock-error.log
